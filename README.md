@@ -1,16 +1,40 @@
-# React + Vite
+# 🍽️ Sistema de Gestión de Reservas para Restaurantes
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación web desarrollada con **React** y **Vite** para la gestión centralizada de mesas, control de disponibilidad en tiempo real (formato 24h) y validación reactiva anti-duplicados.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 👥 Integrantes del Proyecto
+- **Jhon Ballon** (Desarrollo Frontend & Control de Versiones)
+- *(Agregar compañeros de equipo si aplica)*
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🚀 Características Principales
+- **Formulario Reactivo (`ReservationForm`):** Selector de horarios en formato 24 horas (`00:00` a `23:00`), selector dinámico de mesas y validaciones de campos requeridos.
+- **Control Anti-Duplicados:** Detección automática de conflictos de horario y mesa en tiempo real mediante `useEffect`, bloqueando la reserva si la mesa ya está ocupada en esa franja.
+- **Mapa de Disponibilidad (`CalendarView`):** Indicador visual interactivo del estado de las mesas (verde para disponible, rojo para ocupada) filtrado por fecha y hora.
+- **Panel Administrativo (`ReservationList`):** Tabla de control de reservas activas con opción de cancelación y liberación de turnos.
 
-## Expanding the Oxlint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## 🛠️ Stack Tecnológico
+- **Frontend:** React 18, Vite, JavaScript (ES6+), JSX, CSS3.
+- **Control de Estado:** Hooks de React (`useState`, `useEffect`).
+- **Control de Versiones:** Git & GitHub.
+- **Diseño & Prototipado:** Figma (Componentes, Auto Layout y Prototipo Interactivo).
+
+---
+
+## 🎨 Prototipo UX/UI en Figma
+- Puedes interactuar con los wireframes y el flujo de navegación aquí:  
+  👉 **[Ver Prototipo Interactivo en Figma](PEGA_AQUI_EL_ENLACE_DE_FIGMA)**
+
+---
+
+## 💻 Instalación y Ejecución Local
+
+1. **Clonar el repositorio:**
+   ```bash
+   git clone [https://github.com/jhonblade1/sistema-reservas.git](https://github.com/jhonblade1/sistema-reservas.git)
+   cd sistema-reservas
