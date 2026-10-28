@@ -28,7 +28,8 @@ Aplicación web desarrollada con **React** y **Vite** para la gestión centraliz
 
 ## 🎨 Prototipo UX/UI en Figma
 - Puedes interactuar con los wireframes y el flujo de navegación aquí:  
-  👉 **[Ver Prototipo Interactivo en Figma](PEGA_AQUI_EL_ENLACE_DE_FIGMA)**
+  👉 https://www.figma.com/board/pVJWW6IBvCf0NZFbFyyGCX/%22Sistema-de-Reservas---Restaurante%22?node-id=0-1&t=he6xreaLTedIPTl6-0
+  
 
 ---
 
