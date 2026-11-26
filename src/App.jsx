@@ -1,56 +1,181 @@
+
 import { useState } from 'react';
+
+import Sidebar from './components/Sidebar';
+import Dashboard from './pages/Dashboard';
+import Reservations from './pages/Reservations';
 import ReservationForm from './components/ReservationForm';
-import ReservationList from './components/ReservationList';
-import CalendarView from './components/CalendarView';
+
+import useReservations from './hooks/useReservations';
+
+import {
+  Bell,
+  Search,
+  CalendarDays
+} from 'lucide-react';
 
 function App() {
-  const [reservations, setReservations] = useState([
-    {
-      id: 1,
-      name: 'Carlos Mendoza',
-      phone: '987654321',
-      date: '2026-10-25',
-      time: '19:00',
-      guests: '4',
-      table: 'Mesa 3'
-    }
-  ]);
+  const [activePage, setActivePage] = useState('inicio');
+  const [showForm, setShowForm] = useState(false);
+  const [notification, setNotification] = useState('');
+  const [editingReservation, setEditingReservation] = useState(null);
 
-  const handleAddReservation = (newReservation) => {
-    const reservationWithId = {
-      ...newReservation,
-      id: Date.now()
-    };
-    setReservations((prev) => [...prev, reservationWithId]);
+  const {
+    reservations,
+    addReservation,
+    cancelReservation,
+    updateReservation
+  } = useReservations();
+
+  const today = new Date().toLocaleDateString('es-PE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+
+  const pageTitles = {
+    inicio: 'Panel principal',
+    reservas: 'Reservaciones',
+    calendario: 'Calendario',
+    mesas: 'Gestión de mesas',
+    clientes: 'Clientes',
+    configuracion: 'Configuración'
   };
 
-  const handleDeleteReservation = (id) => {
-    if (confirm('¿Estás seguro de cancelar esta reserva?')) {
-      setReservations(reservations.filter((res) => res.id !== id));
+  const handleSave = (datos) => {
+    const resultado = editingReservation
+      ? updateReservation(editingReservation.id, datos)
+      : addReservation(datos);
+
+    if (resultado.success) {
+      setNotification(resultado.message);
+      setShowForm(false);
+      setEditingReservation(null);
     }
+
+    return resultado;
+  };
+
+  const openNewReservation = () => {
+    setEditingReservation(null);
+    setShowForm(true);
+  };
+
+  const openEditReservation = (reservation) => {
+    setEditingReservation(reservation);
+    setShowForm(true);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingReservation(null);
   };
 
   return (
-    <div style={{ maxWidth: '1150px', margin: '0 auto', padding: '30px 20px' }}>
-      <header style={{ marginBottom: '25px', borderBottom: '2px solid #e0e0e0', paddingBottom: '15px' }}>
-        <h1 style={{ color: '#1a1a1a', fontSize: '28px' }}>🍽️ Sistema de Reservas - Restaurante</h1>
-        <p style={{ color: '#666', marginTop: '6px' }}>Gestión centralizada de mesas y control anti-duplicados</p>
-      </header>
+    <div className="app-layout">
 
-      {/* Fila superior: Formulario y Lista */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '25px', alignItems: 'start' }}>
-        <ReservationForm 
-          onAddReservation={handleAddReservation} 
-          existingReservations={reservations} 
-        />
-        <ReservationList 
-          reservations={reservations} 
-          onDeleteReservation={handleDeleteReservation} 
-        />
-      </div>
+      <Sidebar
+        activePage={activePage}
+        setActivePage={setActivePage}
+      />
 
-      {/* Fila inferior: Calendario / Mapa de Disponibilidad */}
-      <CalendarView reservations={reservations} />
+      <main className="main-content">
+
+        <header className="topbar">
+
+          <div className="topbar-title">
+            <h2>{pageTitles[activePage]}</h2>
+            <p>Bienvenido al sistema de gestión</p>
+          </div>
+
+          <div className="topbar-actions">
+
+            <div className="date-display">
+              <CalendarDays size={17} />
+              <span>{today}</span>
+            </div>
+
+            <button
+              className="icon-button"
+              aria-label="Buscar"
+            >
+              <Search size={19} />
+            </button>
+
+            <button
+              className="icon-button"
+              aria-label="Notificaciones"
+            >
+              <Bell size={19} />
+            </button>
+
+            <div className="user-avatar">
+              AD
+            </div>
+
+          </div>
+
+        </header>
+
+        <section className="page-container">
+
+          {/* PANEL PRINCIPAL */}
+          {activePage === 'inicio' && (
+            <Dashboard
+              reservations={reservations}
+              onNewReservation={openNewReservation}
+              onCancelReservation={cancelReservation}
+              onViewReservations={() => setActivePage('reservas')}
+            />
+          )}
+
+          {/* GESTIÓN DE RESERVACIONES */}
+          {activePage === 'reservas' && (
+            <Reservations
+              reservations={reservations}
+              onNewReservation={openNewReservation}
+              onEditReservation={openEditReservation}
+              onCancelReservation={cancelReservation}
+            />
+          )}
+
+          {/* MÓDULOS PENDIENTES */}
+          {!['inicio', 'reservas'].includes(activePage) && (
+            <div className="coming-soon">
+              <h2>{pageTitles[activePage]}</h2>
+              <p>Estamos preparando este módulo.</p>
+            </div>
+          )}
+
+        </section>
+
+      </main>
+
+      {/* FORMULARIO NUEVO / EDICIÓN */}
+      {showForm && (
+        <ReservationForm
+          key={editingReservation?.id || 'nueva-reserva'}
+          initialData={editingReservation}
+          onClose={closeForm}
+          onSave={handleSave}
+        />
+      )}
+
+      {/* NOTIFICACIÓN */}
+      {notification && (
+        <div className="toast-notification" role="status">
+          {notification}
+
+          <button
+            onClick={() => setNotification('')}
+            aria-label="Cerrar"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
     </div>
   );
 }

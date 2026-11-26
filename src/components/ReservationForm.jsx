@@ -1,179 +1,195 @@
-import { useState, useEffect } from 'react';
 
-const HOURS_24 = Array.from({ length: 24 }, (_, i) => {
-  return `${i.toString().padStart(2, '0')}:00`;
-});
+import { useState } from 'react';
+import { X, CalendarDays, User, Phone, Users, Armchair } from 'lucide-react';
+import { TABLES } from '../data/tables';
+import { obtenerFechaLocal } from '../hooks/useReservations';
 
-export default function ReservationForm({ onAddReservation, existingReservations }) {
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    date: '',
-    time: '21:00',
-    guests: '2',
-    table: 'Mesa 1'
+
+export default function ReservationForm({
+  onClose,
+  onSave,
+  initialData = null
+}) {
+  const [form, setForm] = useState({
+    cliente: initialData?.cliente || '',
+    telefono: initialData?.telefono || '',
+    fecha: initialData?.fecha || obtenerFechaLocal(),
+    hora: initialData?.hora || '19:00',
+    personas: String(initialData?.personas || 2),
+    mesa: initialData?.mesa || 'Mesa 1',
+    observaciones: initialData?.observaciones || ''
   });
 
-  const [errorMessage, setErrorMessage] = useState('');
+  const [error, setError] = useState('');
 
-  // Validar si existe duplicado exacto en fecha + hora + mesa
-  useEffect(() => {
-    if (formData.date && formData.time && formData.table) {
-      const isOccupied = existingReservations.some(
-        (res) =>
-          res.date === formData.date &&
-          res.time === formData.time &&
-          res.table === formData.table
-      );
 
-      if (isOccupied) {
-        setErrorMessage(`⚠️ La ${formData.table} ya está reservada para el ${formData.date} a las ${formData.time}.`);
-      } else {
-        setErrorMessage('');
-      }
-    } else {
-      setErrorMessage('');
-    }
-  }, [formData.date, formData.time, formData.table, existingReservations]);
+  const mesasDisponibles = TABLES.filter(
+    (mesa) => mesa.capacidad >= Number(form.personas)
+  );
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+
+    setForm((actual) => ({
+      ...actual,
+      [name]: value
+    }));
+
+    setError('');
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (errorMessage) return;
 
-    if (!formData.name || !formData.date) {
-      alert('Por favor completa todos los campos.');
+    const resultado = onSave(form);
+
+    if (!resultado.success) {
+      setError(resultado.message);
       return;
     }
 
-    onAddReservation(formData);
-
-    // Mantener la fecha actual para facilitar pruebas y resetear nombre
-    setFormData((prev) => ({
-      ...prev,
-      name: '',
-      phone: ''
-    }));
+    onClose();
   };
 
   return (
-    <div style={{ background: '#fff', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-      <h2 style={{ marginBottom: '15px' }}>Nueva Reserva</h2>
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div>
-          <label style={{ display: 'block', fontWeight: 'bold' }}>Nombre del Cliente:</label>
-          <input
-            type="text"
-            name="name"
-            value={formData.name}
-            onChange={handleChange}
-            style={{ width: '100%', padding: '8px', marginTop: '4px' }}
-            required
-          />
+    <div className="modal-overlay" onMouseDown={onClose}>
+      <div
+        className="reservation-modal"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <div>
+            <span className="welcome-tag">GESTIÓN DE RESERVAS</span>
+            <h2>{initialData ? 'Guardar cambios' : 'Guardar reserva'}</h2>
+            <p>Ingresa los datos del cliente y su reserva.</p>
+          </div>
+
+          <button className="modal-close" onClick={onClose} aria-label="Cerrar">
+            <X size={21} />
+          </button>
         </div>
 
-        <div>
-          <label style={{ display: 'block', fontWeight: 'bold' }}>Teléfono:</label>
-          <input
-            type="tel"
-            name="phone"
-            value={formData.phone}
-            onChange={handleChange}
-            style={{ width: '100%', padding: '8px', marginTop: '4px' }}
-          />
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontWeight: 'bold' }}>Fecha:</label>
+        <form onSubmit={handleSubmit} className="reservation-form">
+          <label>
+            <span><User size={15} /> Nombre del cliente</span>
             <input
-              type="date"
-              name="date"
-              value={formData.date}
+              name="cliente"
+              value={form.cliente}
               onChange={handleChange}
-              style={{ width: '100%', padding: '8px', marginTop: '4px' }}
+              placeholder="Ej. Carlos Mendoza"
+              maxLength={80}
               required
             />
-          </div>
+          </label>
 
-          <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontWeight: 'bold' }}>Hora / Turno:</label>
-            <select
-              name="time"
-              value={formData.time}
-              onChange={handleChange}
-              style={{ width: '100%', padding: '8px', marginTop: '4px' }}
-            >
-              {HOURS_24.map((hour) => (
-                <option key={hour} value={hour}>
-                  {hour}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontWeight: 'bold' }}>Personas:</label>
+          <label>
+            <span><Phone size={15} /> Teléfono</span>
             <input
-              type="number"
-              name="guests"
-              min="1"
-              max="10"
-              value={formData.guests}
+              name="telefono"
+              type="tel"
+              value={form.telefono}
               onChange={handleChange}
-              style={{ width: '100%', padding: '8px', marginTop: '4px' }}
+              placeholder="Ej. 987654321"
+              pattern="[0-9]{9}"
+              maxLength={9}
+              title="Ingresa un teléfono peruano de 9 dígitos."
+              required
             />
+          </label>
+
+          <div className="form-row">
+            <label>
+              <span><CalendarDays size={15} /> Fecha</span>
+              <input
+                name="fecha"
+                type="date"
+                min={obtenerFechaLocal()}
+                value={form.fecha}
+                onChange={handleChange}
+                required
+              />
+            </label>
+
+            <label>
+              <span>Hora</span>
+              <select name="hora" value={form.hora} onChange={handleChange}>
+                {Array.from({ length: 16 }, (_, i) => {
+                  const hora = `${String(i + 10).padStart(2, '0')}:00`;
+                  return <option key={hora} value={hora}>{hora}</option>;
+                })}
+              </select>
+            </label>
           </div>
 
-          <div style={{ flex: 1 }}>
-            <label style={{ display: 'block', fontWeight: 'bold' }}>Mesa:</label>
-            <select
-              name="table"
-              value={formData.table}
+          <div className="form-row">
+            <label>
+              <span><Users size={15} /> Número de personas</span>
+              <input
+                name="personas"
+                type="number"
+                min="1"
+                max="6"
+                value={form.personas}
+                onChange={(e) => {
+                  const cantidad = Math.min(6, Math.max(1, Number(e.target.value)));
+                  const mesas = TABLES.filter((mesa) => mesa.capacidad >= cantidad);
+
+                  setForm((actual) => ({
+                    ...actual,
+                    personas: String(cantidad),
+                    mesa: mesas.some((mesa) => mesa.id === actual.mesa)
+                      ? actual.mesa
+                      : mesas[0].id
+                  }));
+
+                  setError('');
+                }}
+                required
+              />
+            </label>
+
+            <label>
+              <span><Armchair size={15} /> Mesa</span>
+              <select name="mesa" value={form.mesa} onChange={handleChange}>
+                {mesasDisponibles.map((mesa) => (
+                  <option key={mesa.id} value={mesa.id}>
+                    {mesa.id} · {mesa.area} · {mesa.capacidad} personas
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>Observaciones (opcional)</span>
+            <textarea
+              name="observaciones"
+              value={form.observaciones}
               onChange={handleChange}
-              style={{ width: '100%', padding: '8px', marginTop: '4px' }}
-            >
-              <option value="Mesa 1">Mesa 1 (Salón - 2p)</option>
-              <option value="Mesa 2">Mesa 2 (Salón - 2p)</option>
-              <option value="Mesa 3">Mesa 3 (Salón - 4p)</option>
-              <option value="Mesa 4">Mesa 4 (Salón - 4p)</option>
-              <option value="Mesa 5">Mesa 5 (Terraza - 6p)</option>
-              <option value="Mesa 6">Mesa 6 (Terraza - 6p)</option>
-            </select>
-          </div>
-        </div>
+              placeholder="Preferencias o indicaciones del cliente..."
+              rows="3"
+              maxLength={300}
+            />
+          </label>
 
-        {errorMessage && (
-          <div style={{ color: '#d32f2f', background: '#ffebee', padding: '10px', borderRadius: '4px', fontSize: '14px', fontWeight: 'bold' }}>
-            {errorMessage}
-          </div>
-        )}
+          {error && (
+            <div className="form-error" role="alert">
+              {error}
+            </div>
+          )}
 
-        <button
-          type="submit"
-          disabled={Boolean(errorMessage)}
-          style={{
-            backgroundColor: errorMessage ? '#ccc' : '#007bff',
-            color: '#fff',
-            border: 'none',
-            padding: '10px',
-            borderRadius: '4px',
-            cursor: errorMessage ? 'not-allowed' : 'pointer',
-            fontWeight: 'bold',
-            marginTop: '10px'
-          }}
-        >
-          Confirmar Reserva
-        </button>
-      </form>
+          <div className="modal-actions">
+            <button type="button" className="secondary-button" onClick={onClose}>
+              Cancelar
+            </button>
+
+            <button type="submit" className="primary-button">
+              <CalendarDays size={17} />
+              Guardar reserva
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
