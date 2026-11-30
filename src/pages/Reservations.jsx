@@ -8,18 +8,33 @@ import {
   Pencil,
   XCircle,
   Filter,
-  ClipboardList
+  ClipboardList,
+  CheckCircle,
+  Clock
 } from 'lucide-react';
 
 export default function Reservations({
   reservations,
   onNewReservation,
   onEditReservation,
-  onCancelReservation
+  onCancelReservation,
+  onFinalizeReservation
 }) {
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todos');
+
+  const normalizarEstado = (estado) => {
+    const valor = String(estado || '').toUpperCase();
+
+    if (valor === 'CONFIRMADA') return 'Confirmada';
+    if (valor === 'PENDIENTE') return 'Pendiente';
+    if (valor === 'CANCELADA') return 'Cancelada';
+    if (valor === 'FINALIZADA' || valor === 'COMPLETADA') {
+    return 'Finalizada';
+    }
+    return estado || 'Sin estado';
+  };
 
   const filteredReservations = useMemo(() => {
     return [...reservations]
@@ -27,15 +42,17 @@ export default function Reservations({
         const term = search.toLowerCase().trim();
 
         const matchesSearch =
-          reservation.cliente.toLowerCase().includes(term) ||
-          reservation.telefono.includes(term);
+          (reservation.cliente || '').toLowerCase().includes(term) ||
+          (reservation.telefono || '').includes(term);
 
         const matchesDate =
           !dateFilter || reservation.fecha === dateFilter;
 
+        const estado = normalizarEstado(reservation.estado);
+
         const matchesStatus =
           statusFilter === 'Todos' ||
-          reservation.estado === statusFilter;
+          estado === statusFilter;
 
         return matchesSearch && matchesDate && matchesStatus;
       })
@@ -64,6 +81,31 @@ export default function Reservations({
     }
   };
 
+  const handleFinalize = async (reservation) => {
+    const confirmed = window.confirm(
+      `¿Confirmas que el cliente ${reservation.cliente} se ha retirado y deseas liberar la ${reservation.mesa}?`
+    );
+
+    if (!confirmed) return;
+
+    if (!onFinalizeReservation) {
+      window.alert('La función de finalización todavía no está conectada.');
+      return;
+    }
+
+    const resultado = await onFinalizeReservation(reservation.id);
+
+    if (resultado && resultado.success === false) {
+      window.alert(resultado.message || 'No se pudo finalizar la reserva.');
+    }
+  };
+
+  const activas = reservations.filter((r) =>
+    ['CONFIRMADA', 'PENDIENTE'].includes(
+      String(r.estado).toUpperCase()
+    )
+  );
+
   return (
     <div className="reservations-page">
       <div className="welcome-section">
@@ -90,9 +132,9 @@ export default function Reservations({
         <div className="reservation-summary-card">
           <CalendarDays size={21}/>
           <div>
-            <strong>
-              {reservations.filter(r => r.estado === 'Confirmada').length}
-            </strong>
+            <strong>{reservations.filter(r =>
+              normalizarEstado(r.estado) === 'Confirmada'
+            ).length}</strong>
             <span>Confirmadas</span>
           </div>
         </div>
@@ -100,20 +142,20 @@ export default function Reservations({
         <div className="reservation-summary-card">
           <Users size={21}/>
           <div>
-            <strong>
-              {reservations.filter(r => r.estado === 'Pendiente').length}
-            </strong>
+            <strong>{reservations.filter(r =>
+              normalizarEstado(r.estado) === 'Pendiente'
+            ).length}</strong>
             <span>Pendientes</span>
           </div>
         </div>
 
         <div className="reservation-summary-card">
-          <XCircle size={21}/>
+          <CheckCircle size={21}/>
           <div>
-            <strong>
-              {reservations.filter(r => r.estado === 'Cancelada').length}
-            </strong>
-            <span>Canceladas</span>
+            <strong>{reservations.filter(r =>
+              normalizarEstado(r.estado) === 'Finalizada'
+            ).length}</strong>
+            <span>Finalizadas</span>
           </div>
         </div>
       </div>
@@ -157,6 +199,7 @@ export default function Reservations({
               <option value="Todos">Todos los estados</option>
               <option value="Confirmada">Confirmadas</option>
               <option value="Pendiente">Pendientes</option>
+              <option value="Finalizada">Finalizadas</option>
               <option value="Cancelada">Canceladas</option>
             </select>
           </div>
@@ -173,6 +216,14 @@ export default function Reservations({
           </button>
         </div>
 
+        <div className="reservation-summary-card">
+          <Clock size={20}/>
+          <div>
+            <strong>{activas.length}</strong>
+            <span>Reservas activas pendientes de finalizar</span>
+          </div>
+        </div>
+
         {filteredReservations.length === 0 ? (
           <div className="empty-state">
             <ClipboardList size={38}/>
@@ -187,7 +238,8 @@ export default function Reservations({
                   <th>Cliente</th>
                   <th>Teléfono</th>
                   <th>Fecha</th>
-                  <th>Hora</th>
+                  <th>Hora inicio</th>
+                  <th>Hora salida</th>
                   <th>Personas</th>
                   <th>Mesa</th>
                   <th>Estado</th>
@@ -196,57 +248,77 @@ export default function Reservations({
               </thead>
 
               <tbody>
-                {filteredReservations.map((reservation) => (
-                  <tr key={reservation.id}>
-                    <td><strong>{reservation.cliente}</strong></td>
-                    <td>{reservation.telefono}</td>
-                    <td>{formatDate(reservation.fecha)}</td>
-                    <td>{reservation.hora}</td>
-                    <td>{reservation.personas}</td>
-                    <td>
-                      <span className="table-label">
-                        <Armchair size={14}/>
-                        {reservation.mesa}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`status ${
-                        reservation.estado === 'Confirmada'
-                          ? 'confirmed'
-                          : reservation.estado === 'Pendiente'
-                            ? 'pending'
-                            : 'cancelled'
-                      }`}>
-                        {reservation.estado}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="reservation-actions">
-                        {reservation.estado !== 'Cancelada' && (
-                          <>
-                            <button
-                              className="action-edit"
-                              title="Editar reserva"
-                              aria-label={`Editar reserva de ${reservation.cliente}`}
-                              onClick={() => onEditReservation(reservation)}
-                            >
-                              <Pencil size={16}/>
-                            </button>
+                {filteredReservations.map((reservation) => {
+                  const estado = normalizarEstado(reservation.estado);
 
-                            <button
-                              className="action-cancel"
-                              title="Cancelar reserva"
-                              aria-label={`Cancelar reserva de ${reservation.cliente}`}
-                              onClick={() => handleCancel(reservation)}
-                            >
-                              <XCircle size={16}/>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                  const esActiva =
+                    estado === 'Confirmada' ||
+                    estado === 'Pendiente';
+
+                  return (
+                    <tr key={reservation.id}>
+                      <td><strong>{reservation.cliente}</strong></td>
+                      <td>{reservation.telefono}</td>
+                      <td>{formatDate(reservation.fecha)}</td>
+                      <td>{reservation.hora || '—'}</td>
+                      <td>{reservation.horaFin || 'Pendiente'}</td>
+                      <td>{reservation.personas}</td>
+                      <td>
+                        <span className="table-label">
+                          <Armchair size={14}/>
+                          {reservation.mesa}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`status ${
+                          estado === 'Confirmada'
+                            ? 'confirmed'
+                            : estado === 'Pendiente'
+                              ? 'pending'
+                              : estado === 'Finalizada'
+                                ? 'confirmed'
+                                : 'cancelled'
+                        }`}>
+                          {estado}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="reservation-actions">
+                          {esActiva && (
+                            <>
+                              <button
+                                className="action-edit"
+                                title="Editar reserva"
+                                aria-label={`Editar reserva de ${reservation.cliente}`}
+                                onClick={() => onEditReservation(reservation)}
+                              >
+                                <Pencil size={16}/>
+                              </button>
+
+                              <button
+                                className="action-cancel"
+                                title="Cancelar reserva"
+                                aria-label={`Cancelar reserva de ${reservation.cliente}`}
+                                onClick={() => handleCancel(reservation)}
+                              >
+                                <XCircle size={16}/>
+                              </button>
+
+                              <button
+                                className="action-edit"
+                                title="Finalizar reserva y liberar mesa"
+                                aria-label={`Finalizar reserva de ${reservation.cliente}`}
+                                onClick={() => handleFinalize(reservation)}
+                              >
+                                <CheckCircle size={17}/>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -1,0 +1,41 @@
+
+/* ==========================================
+   MESAFÁCIL 2.0 - IDENTIDAD VISUAL GENERAL
+========================================== */
+
+:root {
+  --color-primary: #F45108;
+  --color-primary-hover: #DD4605;
+  --color-sidebar: #1D1917;
+  --color-background: #F0ECE7;
+  --color-card: #FFFFFF;
+  --color-text: #1D1917;
+  --color-muted: #8A817C;
+  --color-border: #EBE5DF;
+}
+
+/* Fondo general de la aplicación */
+.main-content {
+  background-color: var(--color-background);
+}
+
+/* Fondo compartido por todas las páginas */
+.page-container {
+  background-color: var(--color-background);
+  min-height: calc(100vh - 80px);
+}
+
+/* Textos principales */
+.page-container h1,
+.page-container h2,
+.page-container h3 {
+  color: var(--color-text);
+}
+
+/* Transiciones */
+button,
+input,
+select,
+textarea {
+  transition: all 0.2s ease;
+}

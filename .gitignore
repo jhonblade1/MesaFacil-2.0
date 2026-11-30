@@ -1,4 +1,4 @@
-# Logs
+﻿# Logs
 logs
 *.log
 npm-debug.log*
@@ -7,16 +7,28 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencias y compilados
 node_modules
 dist
 dist-ssr
-*.local
 
-# Editor directories and files
+# Variables de entorno (NUNCA subir secretos reales)
+.env
+.env.*
+*.local
+!.env.example
+!*.env.example
+
+# Archivos comprimidos y de sistema
+*.rar
+*.zip
+desktop.ini
+.DS_Store
+
+# Editores
 .vscode/*
 !.vscode/extensions.json
 .idea
-.DS_Store
 *.suo
 *.ntvs*
 *.njsproj
