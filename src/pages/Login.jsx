@@ -11,7 +11,7 @@ import {
 
 import './Login.css';
 
-const API_URL = 'http://localhost:3001/api/auth/login';
+const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/auth/login`;
 
 function Login({ onLogin }) {
   const [username, setUsername] = useState('');

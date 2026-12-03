@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TABLES } from '../data/tables';
 
-const API_URL = 'http://localhost:3001/api/reservas';
+const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/reservas`;
 
 // ==========================================
 // OBTENER FECHA LOCAL
