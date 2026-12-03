@@ -14,8 +14,7 @@ import {
 
 import './Clients.css';
 
-const API_URL = 'http://localhost:3001/api/clientes';
-
+const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/clientes`;
 function Clients() {
   const [clientes, setClientes] = useState([]);
   const [busqueda, setBusqueda] = useState('');
