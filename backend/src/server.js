@@ -1,4 +1,4 @@
-
+﻿
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
@@ -9,6 +9,7 @@ const reservasRoutes = require('./routes/reservasRoutes');
 const clientesRoutes = require('./routes/clientesRoutes');
 const authRoutes = require('./routes/authRoutes');
 const usuariosRoutes = require('./routes/usuariosRoutes');
+const mesasRoutes = require('./routes/mesasRoutes');
 
 const app = express();
 
@@ -71,6 +72,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/reservas', reservasRoutes);
 app.use('/api/clientes', clientesRoutes);
 app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/mesas', mesasRoutes);
 
 // Control de rutas inexistentes
 app.use((req, res) => {
@@ -103,3 +105,4 @@ app.listen(PORT, () => {
   console.log(`API usuarios: http://localhost:${PORT}/api/usuarios`);
   console.log('Servidor iniciado correctamente');
 });
+
