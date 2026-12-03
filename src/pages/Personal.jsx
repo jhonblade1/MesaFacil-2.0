@@ -13,7 +13,7 @@ import {
 
 import './Personal.css';
 
-const API_URL = `${import.meta.env.VITE_API_URL.replace('/reservas', '/usuarios')}`;
+const API_URL = (import.meta.env.VITE_API_URL || '/api/reservas').replace('/reservas', '/usuarios');
 
 const ROLES = [
   'ADMIN',
