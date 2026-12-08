@@ -7,6 +7,14 @@ const mesasRoutes = require('./mesasRoutes');
 
 const router = express.Router();
 
+router.get('/', (req, res) => {
+  res.json({
+    success: true,
+    mensaje: 'API REST MesaFácil 2.0 operativa',
+    version: '2.0.0'
+  });
+});
+
 router.use('/auth', authRoutes);
 router.use('/reservas', reservasRoutes);
 router.use('/clientes', clientesRoutes);
