@@ -1,4 +1,3 @@
-
 export const TABLES = [
   { id: 'Mesa 1', oracleId: 1, area: 'Salón', capacidad: 2 },
   { id: 'Mesa 2', oracleId: 2, area: 'Salón', capacidad: 4 },

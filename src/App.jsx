@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import './App.css';
 
+import { useAuth } from './context/AuthContext';
 import Sidebar from './components/Sidebar';
 import Dashboard from './pages/Dashboard';
 import Reservations from './pages/Reservations';
@@ -10,37 +11,23 @@ import Clients from './pages/Clients';
 import Personal from './pages/Personal';
 import Login from './pages/Login';
 import ReservationForm from './components/ReservationForm';
-
 import useReservations from './hooks/useReservations';
 
-import {
-  Bell,
-  Search,
-  CalendarDays
-} from 'lucide-react';
+import { Bell, Search, CalendarDays } from 'lucide-react';
+
+const PAGE_TITLES = {
+  inicio: 'Panel principal',
+  reservas: 'Reservaciones',
+  calendario: 'Calendario',
+  mesas: 'Gestión de mesas',
+  clientes: 'Clientes',
+  personal: 'Gestión del personal',
+  configuracion: 'Configuración'
+};
 
 function App() {
+  const { usuario, isAuthenticated, login, logout } = useAuth();
   const [activePage, setActivePage] = useState('inicio');
-
-  const [usuarioAutenticado, setUsuarioAutenticado] = useState(() => {
-    try {
-      const usuario = sessionStorage.getItem('mesafacil_usuario');
-      const token = sessionStorage.getItem('mesafacil_token');
-
-      return usuario && token ? JSON.parse(usuario) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const handleLogout = () => {
-    sessionStorage.removeItem('mesafacil_token');
-    sessionStorage.removeItem('mesafacil_usuario');
-
-    setUsuarioAutenticado(null);
-    setActivePage('inicio');
-  };
-
   const [showForm, setShowForm] = useState(false);
   const [notification, setNotification] = useState('');
   const [editingReservation, setEditingReservation] = useState(null);
@@ -51,83 +38,75 @@ function App() {
     finalizeReservation,
     cancelReservation,
     updateReservation
-  } = useReservations();
+  } = useReservations(isAuthenticated);
 
-  const today = new Date().toLocaleDateString('es-PE', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
+  const today = useMemo(
+    () =>
+      new Date().toLocaleDateString('es-PE', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }),
+    []
+  );
 
-  const pageTitles = {
-    inicio: 'Panel principal',
-    reservas: 'Reservaciones',
-    calendario: 'Calendario',
-    mesas: 'Gestión de mesas',
-    clientes: 'Clientes',
-    personal: 'Gestión del personal',
-    configuracion: 'Configuración'
-  };
+  const handleLogout = useCallback(() => {
+    logout();
+    setActivePage('inicio');
+  }, [logout]);
 
-  const handleSave = async (datos) => {
-    let resultado;
+  const handleSave = useCallback(
+    async (datos) => {
+      const resultado = editingReservation
+        ? await updateReservation(editingReservation.id, datos)
+        : await addReservation(datos);
 
-    if (editingReservation) {
-      resultado = await updateReservation(
-        editingReservation.id,
-        datos
-      );
-    } else {
-      resultado = await addReservation(datos);
-    }
+      if (resultado.success) {
+        setNotification(resultado.message);
+        setShowForm(false);
+        setEditingReservation(null);
+      }
+      return resultado;
+    },
+    [editingReservation, updateReservation, addReservation]
+  );
 
-    if (resultado.success) {
-      setNotification(resultado.message);
-      setShowForm(false);
-      setEditingReservation(null);
-    }
-
-    return resultado;
-  };
-
-  const openNewReservation = () => {
+  const openNewReservation = useCallback(() => {
     setEditingReservation(null);
     setShowForm(true);
-  };
+  }, []);
 
-  const openEditReservation = (reservation) => {
+  const openEditReservation = useCallback((reservation) => {
     setEditingReservation(reservation);
     setShowForm(true);
-  };
+  }, []);
 
-  const closeForm = () => {
+  const closeForm = useCallback(() => {
     setShowForm(false);
     setEditingReservation(null);
-  };
+  }, []);
 
-  const handleFinalizeReservation = async (id) => {
-    const resultado = await finalizeReservation(id);
+  const handleFinalizeReservation = useCallback(
+    async (id) => {
+      const resultado = await finalizeReservation(id);
+      if (resultado.success) setNotification(resultado.message);
+      return resultado;
+    },
+    [finalizeReservation]
+  );
 
-    if (resultado.success) {
-      setNotification(resultado.message);
-    }
+  const handleCancelReservation = useCallback(
+    async (id) => {
+      const resultado = await cancelReservation(id);
+      if (resultado.success) setNotification(resultado.message);
+      return resultado;
+    },
+    [cancelReservation]
+  );
 
-    return resultado;
-  };
-
-  const handleCancelReservation = async (id) => {
-    const resultado = await cancelReservation(id);
-
-    if (resultado.success) {
-      setNotification(resultado.message);
-    }
-
-    return resultado;
-  };
-
-  if (!usuarioAutenticado) {
-    return <Login onLogin={setUsuarioAutenticado} />;
+  if (!isAuthenticated) {
+    return <Login onLogin={login} />;
   }
 
   return (
@@ -136,13 +115,13 @@ function App() {
         activePage={activePage}
         setActivePage={setActivePage}
         onLogout={handleLogout}
-        usuario={usuarioAutenticado}
+        usuario={usuario}
       />
 
       <main className="main-content">
         <header className="topbar">
           <div className="topbar-title">
-            <h2>{pageTitles[activePage] || 'Panel principal'}</h2>
+            <h2>{PAGE_TITLES[activePage] || 'Panel principal'}</h2>
             <p>Bienvenido al sistema de gestión</p>
           </div>
 
@@ -161,7 +140,7 @@ function App() {
             </button>
 
             <div className="user-avatar">
-              AD
+              {(usuario?.nombre || 'AD').substring(0, 2).toUpperCase()}
             </div>
           </div>
         </header>
@@ -171,6 +150,7 @@ function App() {
             <Dashboard
               reservations={reservations}
               onNewReservation={openNewReservation}
+              onCancelReservation={handleCancelReservation}
               onViewReservations={() => setActivePage('reservas')}
             />
           )}
@@ -192,17 +172,11 @@ function App() {
             />
           )}
 
-          {activePage === 'mesas' && (
-            <Tables reservations={reservations} />
-          )}
+          {activePage === 'mesas' && <Tables reservations={reservations} />}
 
-          {activePage === 'clientes' && (
-            <Clients />
-          )}
+          {activePage === 'clientes' && <Clients />}
 
-          {activePage === 'personal' && usuarioAutenticado?.rol === 'ADMIN' && (
-            <Personal />
-          )}
+          {activePage === 'personal' && usuario?.rol === 'ADMIN' && <Personal />}
         </section>
       </main>
 
@@ -218,11 +192,7 @@ function App() {
       {notification && (
         <div className="toast-notification" role="status">
           {notification}
-
-          <button
-            onClick={() => setNotification('')}
-            aria-label="Cerrar"
-          >
+          <button onClick={() => setNotification('')} aria-label="Cerrar">
             ×
           </button>
         </div>

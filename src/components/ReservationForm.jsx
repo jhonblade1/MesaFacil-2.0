@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   X,
   CalendarDays,
@@ -7,50 +7,23 @@ import {
   Users,
   Armchair
 } from 'lucide-react';
-
 import { TABLES } from '../data/tables';
-import { obtenerFechaLocal } from '../hooks/useReservations';
+import { buscarMesa, obtenerFechaLocal } from '../hooks/useReservations';
 
 const HORARIOS_RESERVA = Array.from({ length: 18 }, (_, i) => {
-  const horaNumero = (i + 7) % 24; // Desde 07:00 hasta 23:00 y termina en 00:00
+  const horaNumero = (i + 7) % 24;
   return `${String(horaNumero).padStart(2, '0')}:00`;
 });
 
-// Busca una mesa tolerando diferencias de mayúsculas, espacios o prefijo "Mesa"
-function buscarMesaPorIdentificador(valor) {
-  const limpio = String(valor || '').trim().toUpperCase();
-  if (!limpio) return null;
-
-  return (
-    TABLES.find((m) => {
-      const idMesa = String(m.id || '').trim().toUpperCase();
-      return (
-        idMesa === limpio ||
-        idMesa.replace(/^MESA\s*/i, '') === limpio.replace(/^MESA\s*/i, '')
-      );
-    }) || null
-  );
-}
-
-// Calcula la hora de fin (+2 horas) evitando que vuelva a 00:00 o 01:00
 function calcularHoraFin(horaInicio) {
   const [horas] = String(horaInicio || '19:00').split(':').map(Number);
-
-  // Si empieza a las 22:00, 23:00 o 00:00, topea en 23:59 para que siempre sea mayor en el mismo día
-  if (horas === 0 || horas + 2 >= 24) {
-    return '23:59';
-  }
-
+  if (horas === 0 || horas + 2 >= 24) return '23:59';
   return `${String(horas + 2).padStart(2, '0')}:00`;
 }
 
-export default function ReservationForm({
-  onClose,
-  onSave,
-  initialData = null
-}) {
+export default function ReservationForm({ onClose, onSave, initialData = null }) {
   const personasIniciales = Number(initialData?.personas || 2);
-  const mesaInicialEncontrada = buscarMesaPorIdentificador(initialData?.mesa);
+  const mesaInicialEncontrada = buscarMesa(initialData?.mesa);
   const primeraMesaValida =
     TABLES.find((m) => m.capacidad >= personasIniciales)?.id || '';
 
@@ -67,42 +40,29 @@ export default function ReservationForm({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Filtrar mesas según la cantidad de personas
-  const mesasDisponibles = TABLES.filter(
-    (mesa) => mesa.capacidad >= Number(form.personas || 1)
+  const mesasDisponibles = useMemo(
+    () => TABLES.filter((mesa) => mesa.capacidad >= Number(form.personas || 1)),
+    [form.personas]
   );
 
-  // Actualizar campos del formulario
   const handleChange = (e) => {
     const { name, value } = e.target;
-
     const valorLimpio =
       name === 'telefono' ? value.replace(/\D/g, '').slice(0, 9) : value;
 
-    setForm((actual) => ({
-      ...actual,
-      [name]: valorLimpio
-    }));
-
+    setForm((actual) => ({ ...actual, [name]: valorLimpio }));
     setError('');
   };
 
-  // Cambiar cantidad de personas y validar mesa
   const handlePersonasChange = (e) => {
     const valor = e.target.value;
-
     if (valor === '') {
-      setForm((actual) => ({
-        ...actual,
-        personas: '',
-        mesa: ''
-      }));
+      setForm((actual) => ({ ...actual, personas: '', mesa: '' }));
       setError('');
       return;
     }
 
     const cantidad = Math.min(8, Math.max(1, Number(valor)));
-
     const mesas = TABLES.filter((mesa) => mesa.capacidad >= cantidad);
 
     setForm((actual) => ({
@@ -112,16 +72,12 @@ export default function ReservationForm({
         ? actual.mesa
         : mesas[0]?.id || ''
     }));
-
     setError('');
   };
 
-  // Guardar nueva reserva o modificaciones
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (saving) return;
-
     setError('');
 
     if (!form.cliente.trim() || !form.telefono.trim()) {
@@ -145,14 +101,12 @@ export default function ReservationForm({
     }
 
     const cantidad = Number(form.personas);
-
     if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 8) {
       setError('La cantidad de personas debe estar entre 1 y 8.');
       return;
     }
 
-    const mesaSeleccionada = buscarMesaPorIdentificador(form.mesa);
-
+    const mesaSeleccionada = buscarMesa(form.mesa);
     if (!mesaSeleccionada) {
       setError('La mesa seleccionada no es válida.');
       return;
@@ -164,7 +118,6 @@ export default function ReservationForm({
     }
 
     setSaving(true);
-
     try {
       const resultado = await onSave({
         ...form,
@@ -177,7 +130,6 @@ export default function ReservationForm({
 
       if (!resultado || !resultado.success) {
         setError(resultado?.message || 'No se pudo guardar la reserva.');
-        return;
       }
     } catch (err) {
       console.error('Error al guardar reserva:', err);
@@ -194,23 +146,17 @@ export default function ReservationForm({
         if (!saving) onClose();
       }}
     >
-      <div
-        className="reservation-modal"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+      <div className="reservation-modal" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
             <span className="welcome-tag">GESTIÓN DE RESERVAS</span>
-
             <h2>{initialData ? 'Editar reserva' : 'Nueva reserva'}</h2>
-
             <p>
               {initialData
                 ? 'Modifica los datos de la reservación.'
                 : 'Ingresa los datos del cliente y su reserva.'}
             </p>
           </div>
-
           <button
             className="modal-close"
             onClick={onClose}
@@ -224,10 +170,7 @@ export default function ReservationForm({
 
         <form onSubmit={handleSubmit} className="reservation-form">
           <label>
-            <span>
-              <User size={15} /> Nombre del cliente
-            </span>
-
+            <span><User size={15} /> Nombre del cliente</span>
             <input
               name="cliente"
               value={form.cliente}
@@ -239,10 +182,7 @@ export default function ReservationForm({
           </label>
 
           <label>
-            <span>
-              <Phone size={15} /> Teléfono
-            </span>
-
+            <span><Phone size={15} /> Teléfono</span>
             <input
               name="telefono"
               type="tel"
@@ -259,10 +199,7 @@ export default function ReservationForm({
 
           <div className="form-row">
             <label>
-              <span>
-                <CalendarDays size={15} /> Fecha
-              </span>
-
+              <span><CalendarDays size={15} /> Fecha</span>
               <input
                 name="fecha"
                 type="date"
@@ -275,17 +212,9 @@ export default function ReservationForm({
 
             <label>
               <span>Hora (07:00 - 00:00)</span>
-
-              <select
-                name="hora"
-                value={form.hora}
-                onChange={handleChange}
-                required
-              >
+              <select name="hora" value={form.hora} onChange={handleChange} required>
                 {HORARIOS_RESERVA.map((hora) => (
-                  <option key={hora} value={hora}>
-                    {hora}
-                  </option>
+                  <option key={hora} value={hora}>{hora}</option>
                 ))}
               </select>
             </label>
@@ -293,10 +222,7 @@ export default function ReservationForm({
 
           <div className="form-row">
             <label>
-              <span>
-                <Users size={15} /> Número de personas
-              </span>
-
+              <span><Users size={15} /> Número de personas</span>
               <input
                 name="personas"
                 type="number"
@@ -309,10 +235,7 @@ export default function ReservationForm({
             </label>
 
             <label>
-              <span>
-                <Armchair size={15} /> Mesa
-              </span>
-
+              <span><Armchair size={15} /> Mesa</span>
               <select
                 name="mesa"
                 value={form.mesa}
@@ -335,7 +258,6 @@ export default function ReservationForm({
 
           <label>
             <span>Observaciones (opcional)</span>
-
             <textarea
               name="observaciones"
               value={form.observaciones}
@@ -346,11 +268,7 @@ export default function ReservationForm({
             />
           </label>
 
-          {error && (
-            <div className="form-error" role="alert">
-              {error}
-            </div>
-          )}
+          {error && <div className="form-error" role="alert">{error}</div>}
 
           <div className="modal-actions">
             <button
@@ -361,19 +279,13 @@ export default function ReservationForm({
             >
               Cancelar
             </button>
-
             <button
               type="submit"
               className="primary-button"
               disabled={saving || mesasDisponibles.length === 0}
             >
               <CalendarDays size={17} />
-
-              {saving
-                ? 'Guardando...'
-                : initialData
-                  ? 'Guardar cambios'
-                  : 'Guardar reserva'}
+              {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Guardar reserva'}
             </button>
           </div>
         </form>

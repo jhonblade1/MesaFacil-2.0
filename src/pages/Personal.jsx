@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   UserPlus,
   Search,
@@ -10,17 +9,10 @@ import {
   X,
   Users
 } from 'lucide-react';
-
+import { usuariosService } from '../services/usuariosService';
 import './Personal.css';
 
-const API_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/usuarios`;
-const ROLES = [
-  'ADMIN',
-  'GERENTE',
-  'RECEPCIONISTA',
-  'MOZO',
-  'CAJERO'
-];
+const ROLES = ['ADMIN', 'GERENTE', 'RECEPCIONISTA', 'MOZO', 'CAJERO'];
 
 export default function Personal() {
   const [usuarios, setUsuarios] = useState([]);
@@ -39,43 +31,25 @@ export default function Personal() {
     rol: 'RECEPCIONISTA'
   });
 
-  const token = sessionStorage.getItem('mesafacil_token');
-
-  const cargarUsuarios = async () => {
+  const cargarUsuarios = useCallback(async () => {
     setCargando(true);
     setError('');
-
     try {
-      const respuesta = await fetch(API_URL, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(datos.mensaje || 'No se pudo cargar el personal.');
-      }
-
+      const datos = await usuariosService.listar();
       setUsuarios(datos.usuarios || []);
-
     } catch (err) {
       setError(err.message);
     } finally {
       setCargando(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     cargarUsuarios();
-  }, []);
+  }, [cargarUsuarios]);
 
   const cambiarCampo = (e) => {
-    setFormulario({
-      ...formulario,
-      [e.target.name]: e.target.value
-    });
+    setFormulario((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const abrirCrear = () => {
@@ -110,43 +84,25 @@ export default function Personal() {
     e.preventDefault();
     setMensaje('');
     setError('');
-
     const editando = modo === 'editar';
 
-    const url = editando
-      ? `${API_URL}/${usuarioEditando.ID_USUARIO}`
-      : API_URL;
-
-    const cuerpo = {
-      username: formulario.username,
-      nombreCompleto: formulario.nombreCompleto,
-      rol: formulario.rol
-    };
-
-    if (!editando) {
-      cuerpo.password = formulario.password;
-    }
-
     try {
-      const respuesta = await fetch(url, {
-        method: editando ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(cuerpo)
-      });
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(datos.mensaje || 'No se pudo guardar el usuario.');
-      }
+      const datos = editando
+        ? await usuariosService.actualizar(usuarioEditando.ID_USUARIO, {
+            username: formulario.username,
+            nombreCompleto: formulario.nombreCompleto,
+            rol: formulario.rol
+          })
+        : await usuariosService.crear({
+            username: formulario.username,
+            password: formulario.password,
+            nombreCompleto: formulario.nombreCompleto,
+            rol: formulario.rol
+          });
 
       setModalAbierto(false);
       setMensaje(datos.mensaje);
       await cargarUsuarios();
-
     } catch (err) {
       setError(err.message);
     }
@@ -154,33 +110,18 @@ export default function Personal() {
 
   const cambiarEstado = async (usuario) => {
     const nuevoEstado = usuario.ACTIVO === 'S' ? 'N' : 'S';
-
-    if (!window.confirm(
-      `¿Deseas ${nuevoEstado === 'S' ? 'activar' : 'desactivar'} la cuenta de ${usuario.NOMBRE_COMPLETO}?`
-    )) return;
+    if (
+      !window.confirm(
+        `¿Deseas ${nuevoEstado === 'S' ? 'activar' : 'desactivar'} la cuenta de ${usuario.NOMBRE_COMPLETO}?`
+      )
+    ) {
+      return;
+    }
 
     try {
-      const respuesta = await fetch(
-        `${API_URL}/${usuario.ID_USUARIO}/estado`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ activo: nuevoEstado })
-        }
-      );
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(datos.mensaje);
-      }
-
+      const datos = await usuariosService.cambiarEstado(usuario.ID_USUARIO, nuevoEstado);
       setMensaje(datos.mensaje);
       await cargarUsuarios();
-
     } catch (err) {
       setError(err.message);
     }
@@ -190,46 +131,33 @@ export default function Personal() {
     const nuevaPassword = window.prompt(
       `Ingresa la nueva contraseña para ${usuario.NOMBRE_COMPLETO} (mínimo 8 caracteres):`
     );
-
     if (nuevaPassword === null) return;
 
     try {
-      const respuesta = await fetch(
-        `${API_URL}/${usuario.ID_USUARIO}/password`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ nuevaPassword })
-        }
-      );
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(datos.mensaje);
-      }
-
+      const datos = await usuariosService.restablecerPassword(usuario.ID_USUARIO, nuevaPassword);
       setMensaje(datos.mensaje);
-
     } catch (err) {
       setError(err.message);
     }
   };
 
-  const usuariosFiltrados = usuarios.filter((usuario) =>
-    `${usuario.NOMBRE_COMPLETO} ${usuario.USERNAME} ${usuario.ROL}`
-      .toLowerCase()
-      .includes(busqueda.toLowerCase())
+  const usuariosFiltrados = useMemo(
+    () =>
+      usuarios.filter((usuario) =>
+        `${usuario.NOMBRE_COMPLETO} ${usuario.USERNAME} ${usuario.ROL}`
+          .toLowerCase()
+          .includes(busqueda.toLowerCase())
+      ),
+    [usuarios, busqueda]
   );
 
-  const activos = usuarios.filter((u) => u.ACTIVO === 'S').length;
+  const activos = useMemo(
+    () => usuarios.filter((u) => u.ACTIVO === 'S').length,
+    [usuarios]
+  );
 
   return (
     <div className="personal-page">
-
       <div className="personal-header">
         <div>
           <h2>Gestión del personal</h2>
@@ -245,26 +173,15 @@ export default function Personal() {
       <div className="personal-stats">
         <div className="personal-stat">
           <Users size={23} />
-          <div>
-            <span>Total de trabajadores</span>
-            <strong>{usuarios.length}</strong>
-          </div>
+          <div><span>Total de trabajadores</span><strong>{usuarios.length}</strong></div>
         </div>
-
         <div className="personal-stat">
           <UserCheck size={23} />
-          <div>
-            <span>Cuentas activas</span>
-            <strong>{activos}</strong>
-          </div>
+          <div><span>Cuentas activas</span><strong>{activos}</strong></div>
         </div>
-
         <div className="personal-stat">
           <UserX size={23} />
-          <div>
-            <span>Cuentas inactivas</span>
-            <strong>{usuarios.length - activos}</strong>
-          </div>
+          <div><span>Cuentas inactivas</span><strong>{usuarios.length - activos}</strong></div>
         </div>
       </div>
 
@@ -280,13 +197,8 @@ export default function Personal() {
         </div>
       </div>
 
-      {mensaje && (
-        <div className="personal-success">{mensaje}</div>
-      )}
-
-      {error && (
-        <div className="personal-error">{error}</div>
-      )}
+      {mensaje && <div className="personal-success">{mensaje}</div>}
+      {error && <div className="personal-error">{error}</div>}
 
       <div className="personal-table-container">
         <table className="personal-table">
@@ -299,63 +211,35 @@ export default function Personal() {
               <th>Acciones</th>
             </tr>
           </thead>
-
           <tbody>
             {cargando ? (
-              <tr>
-                <td colSpan="5">Cargando personal...</td>
-              </tr>
+              <tr><td colSpan="5">Cargando personal...</td></tr>
             ) : usuariosFiltrados.length === 0 ? (
-              <tr>
-                <td colSpan="5">No se encontraron trabajadores.</td>
-              </tr>
+              <tr><td colSpan="5">No se encontraron trabajadores.</td></tr>
             ) : (
               usuariosFiltrados.map((usuario) => (
                 <tr key={usuario.ID_USUARIO}>
-                  <td>
-                    <strong>{usuario.NOMBRE_COMPLETO}</strong>
-                  </td>
-
+                  <td><strong>{usuario.NOMBRE_COMPLETO}</strong></td>
                   <td>{usuario.USERNAME}</td>
-
+                  <td><span className="personal-role">{usuario.ROL}</span></td>
                   <td>
-                    <span className="personal-role">
-                      {usuario.ROL}
-                    </span>
-                  </td>
-
-                  <td>
-                    <span className={`personal-status ${
-                      usuario.ACTIVO === 'S' ? 'activo' : 'inactivo'
-                    }`}>
+                    <span className={`personal-status ${usuario.ACTIVO === 'S' ? 'activo' : 'inactivo'}`}>
                       {usuario.ACTIVO === 'S' ? 'Activo' : 'Inactivo'}
                     </span>
                   </td>
-
                   <td>
                     <div className="personal-actions">
-                      <button
-                        title="Editar"
-                        onClick={() => abrirEditar(usuario)}
-                      >
+                      <button title="Editar" onClick={() => abrirEditar(usuario)}>
                         <Pencil size={17} />
                       </button>
-
-                      <button
-                        title="Restablecer contraseña"
-                        onClick={() => restablecerPassword(usuario)}
-                      >
+                      <button title="Restablecer contraseña" onClick={() => restablecerPassword(usuario)}>
                         <KeyRound size={17} />
                       </button>
-
                       <button
                         title={usuario.ACTIVO === 'S' ? 'Desactivar' : 'Activar'}
                         onClick={() => cambiarEstado(usuario)}
                       >
-                        {usuario.ACTIVO === 'S'
-                          ? <UserX size={17} />
-                          : <UserCheck size={17} />
-                        }
+                        {usuario.ACTIVO === 'S' ? <UserX size={17} /> : <UserCheck size={17} />}
                       </button>
                     </div>
                   </td>
@@ -369,19 +253,12 @@ export default function Personal() {
       {modalAbierto && (
         <div className="personal-modal-overlay">
           <div className="personal-modal">
-
             <div className="personal-modal-header">
               <div>
-                <h3>
-                  {modo === 'crear' ? 'Registrar trabajador' : 'Editar trabajador'}
-                </h3>
+                <h3>{modo === 'crear' ? 'Registrar trabajador' : 'Editar trabajador'}</h3>
                 <p>Completa los datos de la cuenta.</p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setModalAbierto(false)}
-              >
+              <button type="button" onClick={() => setModalAbierto(false)}>
                 <X size={20} />
               </button>
             </div>
@@ -429,9 +306,7 @@ export default function Personal() {
                 ))}
               </select>
 
-              {error && (
-                <div className="personal-error">{error}</div>
-              )}
+              {error && <div className="personal-error">{error}</div>}
 
               <div className="personal-modal-actions">
                 <button
@@ -441,17 +316,14 @@ export default function Personal() {
                 >
                   Cancelar
                 </button>
-
                 <button type="submit" className="personal-primary">
                   {modo === 'crear' ? 'Crear cuenta' : 'Guardar cambios'}
                 </button>
               </div>
             </form>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

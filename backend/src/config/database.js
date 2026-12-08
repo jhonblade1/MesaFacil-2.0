@@ -1,23 +1,42 @@
-
 const oracledb = require('oracledb');
-require('dotenv').config();
+const { env } = require('./env');
+
+let poolPromise = null;
+
+async function inicializarPoolOracle() {
+  if (!poolPromise) {
+    poolPromise = oracledb.createPool({
+      user: env.oracle.user,
+      password: env.oracle.password,
+      connectString: env.oracle.connectString,
+      poolMin: env.oracle.poolMin,
+      poolMax: env.oracle.poolMax,
+      poolIncrement: env.oracle.poolIncrement
+    });
+  }
+  return poolPromise;
+}
 
 async function conectarOracle() {
-  let connection;
-
   try {
-    connection = await oracledb.getConnection({
-      user: process.env.ORACLE_USER,
-      password: process.env.ORACLE_PASSWORD,
-      connectString: process.env.ORACLE_CONNECT_STRING,
-    });
-
-    console.log('Conexión con Oracle exitosa');
-    return connection;
+    const pool = await inicializarPoolOracle();
+    return await pool.getConnection();
   } catch (error) {
-    console.error('Error al conectar con Oracle:', error.message);
+    console.error('Error al obtener conexión del pool de Oracle:', error.message);
     throw error;
   }
 }
 
-module.exports = { conectarOracle };
+async function cerrarPoolOracle() {
+  if (poolPromise) {
+    const pool = await poolPromise;
+    await pool.close(5);
+    poolPromise = null;
+  }
+}
+
+module.exports = {
+  inicializarPoolOracle,
+  conectarOracle,
+  cerrarPoolOracle
+};

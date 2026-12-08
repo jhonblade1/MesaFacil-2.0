@@ -1,9 +1,9 @@
-﻿const express = require('express');
+const express = require('express');
+const { listarMesas, actualizarEstadoMesa } = require('../controllers/mesasController');
+const { verificarToken } = require('../middleware/authMiddleware');
+
 const router = express.Router();
-const {
-  listarMesas,
-  actualizarEstadoMesa
-} = require('../controllers/mesasController');
+router.use(verificarToken);
 
 router.get('/', listarMesas);
 router.patch('/:id/estado', actualizarEstadoMesa);

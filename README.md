@@ -1,36 +1,26 @@
-﻿# MesaFacil 2.0 - Sistema de Gestion de Reservas para Restaurantes
+# MesaFácil 2.0 — Sistema de Gestión de Reservas para Restaurantes
 
-Aplicacion web disenada para optimizar la gestion de reservas, mesas, clientes y personal en restaurantes. Proyecto final del curso **Desarrollo de Interfaces 2** (Zegel - III Ciclo).
+Aplicación web full-stack desarrollada con **React 19 + Vite 8**, **Node.js + Express 5** y **Oracle Database (ORCLPDB)** para la gestión integral de reservas, mesas, clientes y personal de restaurante.
 
-## Objetivo General
-Disenar, implementar, probar y documentar una interfaz web moderna para la administracion de reservas en restaurantes, aplicando principios de UX/UI, arquitectura modular en React, integracion con API REST y persistencia en Oracle Database.
+## Arquitectura del Proyecto
+- ackend/src/config/: Pool de conexiones Oracle y validación de variables de entorno.
+- ackend/src/repositories/: Consultas SQL parametrizadas contra Oracle (USUARIOS, CLIENTES, MESAS, AREAS, RESERVAS, VW_CALENDARIO_RESERVAS).
+- ackend/src/services/: Lógica de negocio y control transaccional (commit / ollback).
+- ackend/src/validators/: Validación y sanitización de entradas.
+- ackend/src/controllers/: Controladores HTTP delgados.
+- ackend/src/middleware/: Autenticación JWT (erificarToken), autorización por roles (utorizarRoles) y manejo centralizado de errores Oracle (ORA-20001..20004).
+- ackend/src/routes/: Enrutamiento modular protegido bajo /api.
+- src/config/ y src/services/: Cliente HTTP centralizado (piClient.js) con VITE_API_URL e inyección automática de Bearer token.
+- src/context/AuthContext.jsx y src/hooks/: Estado global con useContext + useReducer, además de hooks useAuth, useReservations y useMesas.
+- src/pages/ y src/components/: Vistas modulares optimizadas con React.memo, useMemo y useCallback.
+- src/__tests__/: Pruebas unitarias y de componentes con Vitest y React Testing Library.
 
-## Tecnologias Utilizadas
-- **Frontend:** React + Vite, CSS3 Modular, Lucide React.
-- **Backend:** Node.js + Express (API RESTful).
-- **Base de Datos:** Oracle Database (oracledb, vista VW_CALENDARIO_RESERVAS, trigger TRG_VALIDAR_RESERVA).
-- **Seguridad:** Autenticacion mediante JWT y control de acceso por roles.
-
-## Caracteristicas Principales
-- Inicio de sesion con JWT y control de permisos por rol (ADMIN / recepcionista).
-- Panel principal (Dashboard) con indicadores del dia y resumen de reservas.
-- Gestion de reservas: crear, editar, listar, cancelar y finalizar (horario 07:00 a 00:00).
-- Calendario mensual interactivo con filtros por estado y area.
-- Gestion de mesas con cambio de estado en tiempo real (DISPONIBLE, MANTENIMIENTO, BLOQUEADA).
-- Modulo de clientes y administracion de personal.
-
-## Estructura del Proyecto
-- backend/ -> Servidor API REST (Node.js + Express + Oracle)
-- public/ -> Archivos estaticos
-- src/components/ -> Componentes reutilizables (Sidebar, ReservationForm)
-- src/hooks/ -> Custom hooks (useReservations)
-- src/pages/ -> Vistas principales (Login, Dashboard, Reservations, Calendar, Tables, Clients, Personal)
-
-## Requisitos e Instalacion
-1. Clonar el repositorio: git clone [https://github.com/jhonblade1/MesaFacil-2.0.git](https://github.com/jhonblade1/MesaFacil-2.0.git)
-2. Backend: entrar a backend/, ejecutar npm install, crear .env basado en backend/.env.example y ejecutar npm start (puerto 3001).
-3. Frontend: en la raiz ejecutar npm install, crear .env basado en .env.example (VITE_API_URL=http://localhost:3001/api) y ejecutar npm run dev.
-
-## Variables de Entorno
-- Frontend (.env): VITE_API_URL
-- Backend (backend/.env): PORT, ORACLE_USER, ORACLE_PASSWORD, ORACLE_CONNECT_STRING, JWT_SECRET
+## Comandos de Ejecución y Verificación
+- **Backend (ackend/):** 
+pm run dev (desarrollo) | 
+pm start (producción, puerto 3001).
+- **Frontend (raíz):** 
+pm run dev (desarrollo) | 
+pm run lint (oxlint) | 
+pm test (vitest) | 
+pm run build (producción).

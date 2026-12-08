@@ -1,4 +1,4 @@
-
+import { memo, useMemo } from 'react';
 import {
   CalendarCheck,
   Clock,
@@ -10,43 +10,56 @@ import {
 import { TABLES } from '../data/tables';
 import { obtenerFechaLocal } from '../hooks/useReservations';
 
-export default function Dashboard({
-  reservations,
+function Dashboard({
+  reservations = [],
   onNewReservation,
   onCancelReservation,
   onViewReservations
 }) {
-  const today = obtenerFechaLocal();
+  const {
+    reservasHoy,
+    pendientes,
+    clientesCount,
+    ocupadas,
+    disponibles,
+    porcentaje,
+    proximasReservas
+  } = useMemo(() => {
+    const today = obtenerFechaLocal();
+    const hoyActivas = reservations.filter(
+      (r) =>
+        r.fecha === today &&
+        !['CANCELADA', 'FINALIZADA'].includes(String(r.estado).toUpperCase())
+    );
+    const hoyPendientes = hoyActivas.filter(
+      (r) => String(r.estado).toUpperCase() === 'PENDIENTE'
+    );
+    const clientesUnicos = new Set(
+      reservations
+        .filter((r) => String(r.estado).toUpperCase() !== 'CANCELADA')
+        .map((r) => r.telefono)
+    ).size;
+    const mesasOcupadas = new Set(hoyActivas.map((r) => r.mesa)).size;
+    const mesasDisponibles = Math.max(0, TABLES.length - mesasOcupadas);
+    const pct = Math.round((mesasOcupadas / TABLES.length) * 100);
+    const ordenadas = [...hoyActivas].sort((a, b) => a.hora.localeCompare(b.hora));
 
-  const reservasHoy = reservations.filter(
-    (r) => r.fecha === today && r.estado !== 'Cancelada'
-  );
-
-  const pendientes = reservasHoy.filter(
-    (r) => r.estado === 'Pendiente'
-  );
-
-  const clientes = new Set(
-    reservations
-      .filter((r) => r.estado !== 'Cancelada')
-      .map((r) => r.telefono)
-  ).size;
-
-  const ocupadas = new Set(
-    reservasHoy.map((r) => r.mesa)
-  ).size;
-
-  const disponibles = TABLES.length - ocupadas;
-
-  const porcentaje = Math.round(
-    (ocupadas / TABLES.length) * 100
-  );
+    return {
+      reservasHoy: hoyActivas,
+      pendientes: hoyPendientes,
+      clientesCount: clientesUnicos,
+      ocupadas: mesasOcupadas,
+      disponibles: mesasDisponibles,
+      porcentaje: pct,
+      proximasReservas: ordenadas
+    };
+  }, [reservations]);
 
   const statistics = [
     {
       title: 'Reservas de hoy',
       value: reservasHoy.length,
-      detail: 'Reservaciones confirmadas',
+      detail: 'Reservaciones activas',
       icon: CalendarCheck,
       color: 'orange'
     },
@@ -59,7 +72,7 @@ export default function Dashboard({
     },
     {
       title: 'Clientes',
-      value: clientes,
+      value: clientesCount,
       detail: 'Clientes registrados',
       icon: Users,
       color: 'purple'
@@ -73,17 +86,12 @@ export default function Dashboard({
     }
   ];
 
-  const proximasReservas = [...reservasHoy]
-    .filter((r) => r.estado !== 'Cancelada')
-    .sort((a, b) => a.hora.localeCompare(b.hora));
-
   return (
     <div className="dashboard">
-
       <div className="welcome-section">
         <div>
           <span className="welcome-tag">RESUMEN OPERATIVO</span>
-          <h1>¡Hola, administrador! 👋</h1>
+          <h1>¡Hola, administrador!</h1>
           <p>Este es el resumen de tu restaurante para hoy.</p>
         </div>
 
@@ -96,19 +104,16 @@ export default function Dashboard({
       <div className="statistics-grid">
         {statistics.map((stat) => {
           const Icon = stat.icon;
-
           return (
             <div className="stat-card" key={stat.title}>
               <div className={`stat-icon ${stat.color}`}>
                 <Icon size={23} />
               </div>
-
               <div className="stat-content">
                 <span>{stat.title}</span>
                 <h2>{stat.value}</h2>
                 <p>{stat.detail}</p>
               </div>
-
               <ArrowUpRight className="stat-arrow" size={18} />
             </div>
           );
@@ -122,7 +127,6 @@ export default function Dashboard({
               <h3>Reservaciones de hoy</h3>
               <p>Reservas registradas para la fecha actual</p>
             </div>
-
             <button className="text-button" onClick={onViewReservations}>
               Ver todas
             </button>
@@ -150,37 +154,38 @@ export default function Dashboard({
                     <th>Acción</th>
                   </tr>
                 </thead>
-
                 <tbody>
-                  {proximasReservas.map((reserva) => (
-                    <tr key={reserva.id}>
-                      <td><strong>{reserva.cliente}</strong></td>
-                      <td>{reserva.hora}</td>
-                      <td>{reserva.personas}</td>
-                      <td>{reserva.mesa}</td>
-                      <td>
-                        <span className={`status ${
-                          reserva.estado === 'Confirmada'
-                            ? 'confirmed'
-                            : 'pending'
-                        }`}>
-                          {reserva.estado}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          className="cancel-button"
-                          onClick={() => {
-                            if (window.confirm('¿Deseas cancelar esta reserva?')) {
-                              onCancelReservation(reserva.id);
-                            }
-                          }}
-                        >
-                          Cancelar
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {proximasReservas.map((reserva) => {
+                    const esConfirmada = String(reserva.estado).toUpperCase() === 'CONFIRMADA';
+                    return (
+                      <tr key={reserva.id}>
+                        <td><strong>{reserva.cliente}</strong></td>
+                        <td>{reserva.hora}</td>
+                        <td>{reserva.personas}</td>
+                        <td>{reserva.mesa}</td>
+                        <td>
+                          <span className={`status ${esConfirmada ? 'confirmed' : 'pending'}`}>
+                            {esConfirmada ? 'Confirmada' : 'Pendiente'}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            className="cancel-button"
+                            onClick={() => {
+                              if (
+                                onCancelReservation &&
+                                window.confirm('¿Deseas cancelar esta reserva?')
+                              ) {
+                                onCancelReservation(reserva.id);
+                              }
+                            }}
+                          >
+                            Cancelar
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -200,24 +205,19 @@ export default function Dashboard({
               <strong>{porcentaje}%</strong>
               <span>de ocupación</span>
             </div>
-
             <div className="progress-track">
-              <div
-                className="progress-value"
-                style={{ width: `${porcentaje}%` }}
-              ></div>
+              <div className="progress-value" style={{ width: `${porcentaje}%` }} />
             </div>
           </div>
 
           <div className="table-summary">
             <div>
-              <span className="legend-dot occupied"></span>
+              <span className="legend-dot occupied" />
               <span>Mesas ocupadas</span>
               <strong>{ocupadas}</strong>
             </div>
-
             <div>
-              <span className="legend-dot available"></span>
+              <span className="legend-dot available" />
               <span>Mesas disponibles</span>
               <strong>{disponibles}</strong>
             </div>
@@ -234,7 +234,8 @@ export default function Dashboard({
         <span>MesaFácil · Sistema de Reservas</span>
         <span>Información actualizada automáticamente</span>
       </footer>
-
     </div>
   );
 }
+
+export default memo(Dashboard);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Armchair,
   Users,
@@ -10,215 +10,101 @@ import {
   Wrench,
   Ban
 } from 'lucide-react';
-
+import useMesas from '../hooks/useMesas';
 import './Tables.css';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
 const AREAS = ['Todas', 'Salón', 'Terraza', 'VIP'];
 
-function normalizarArea(area) {
-  const valor = String(area || '').trim().toUpperCase();
+const ETIQUETA_ESTADO = {
+  DISPONIBLE: 'Disponible',
+  OCUPADA: 'Ocupada',
+  RESERVADA: 'Reservada',
+  BLOQUEADA: 'Bloqueada',
+  MANTENIMIENTO: 'Mantenimiento'
+};
 
-  if (valor === 'SALON' || valor === 'SALÓN') return 'Salón';
-  if (valor === 'TERRAZA') return 'Terraza';
-  if (valor === 'VIP') return 'VIP';
-
-  return area || 'Sin área';
-}
-
-function normalizarMesa(mesa) {
-  return {
-    id: mesa.ID_MESA ?? mesa.id_mesa ?? mesa.id,
-    numero: mesa.NUMERO_MESA ?? mesa.numero_mesa ?? mesa.numero ?? 'Mesa',
-    capacidad: Number(mesa.CAPACIDAD ?? mesa.capacidad ?? 0),
-    area: normalizarArea(mesa.AREA ?? mesa.NOMBRE_AREA ?? mesa.area),
-    forma: String(mesa.FORMA ?? mesa.forma ?? 'CUADRADA').toUpperCase(),
-    estado: String(mesa.ESTADO ?? mesa.estado ?? 'DISPONIBLE').toUpperCase()
-  };
-}
-
-function obtenerMesas(respuesta) {
-  if (Array.isArray(respuesta)) return respuesta;
-  if (Array.isArray(respuesta.mesas)) return respuesta.mesas;
-  if (Array.isArray(respuesta.data)) return respuesta.data;
-  if (Array.isArray(respuesta.datos)) return respuesta.datos;
-  if (Array.isArray(respuesta.rows)) return respuesta.rows;
-
-  return [];
-}
+const ICONO_ESTADO = {
+  DISPONIBLE: CheckCircle2,
+  OCUPADA: Users,
+  RESERVADA: Clock3,
+  BLOQUEADA: Ban,
+  MANTENIMIENTO: Wrench
+};
 
 function estadoPorReserva(mesa, reservations) {
   if (mesa.estado === 'BLOQUEADA') return 'BLOQUEADA';
   if (mesa.estado === 'MANTENIMIENTO') return 'MANTENIMIENTO';
 
   const ahora = new Date();
+  const numeroMesa = String(mesa.numero).toUpperCase();
 
   const reservasMesa = reservations.filter((reserva) => {
     const nombreMesa = String(reserva.mesa || '').toUpperCase();
-    const numeroMesa = String(mesa.numero).toUpperCase();
-
     const coincideMesa =
       nombreMesa === numeroMesa ||
       nombreMesa.replace('MESA ', '') === numeroMesa.replace('MESA ', '');
-
     const estado = String(reserva.estado || '').toUpperCase();
-
     return coincideMesa && ['PENDIENTE', 'CONFIRMADA'].includes(estado);
   });
 
   for (const reserva of reservasMesa) {
     if (!reserva.fecha || !reserva.hora) continue;
-
     const inicio = new Date(`${reserva.fecha}T${reserva.hora}:00`);
     const fin = reserva.horaFin
       ? new Date(`${reserva.fecha}T${reserva.horaFin}:00`)
       : new Date(inicio.getTime() + 2 * 60 * 60 * 1000);
 
-    if (ahora >= inicio && ahora < fin) {
-      return 'OCUPADA';
-    }
-
-    if (inicio > ahora && inicio.toDateString() === ahora.toDateString()) {
-      return 'RESERVADA';
-    }
+    if (ahora >= inicio && ahora < fin) return 'OCUPADA';
+    if (inicio > ahora && inicio.toDateString() === ahora.toDateString()) return 'RESERVADA';
   }
 
   return 'DISPONIBLE';
 }
 
 function Tables({ reservations = [] }) {
-  const [mesas, setMesas] = useState([]);
+  const { mesas, cargando, error, guardandoMesa, cargarMesas, cambiarEstadoMesa } = useMesas();
   const [areaSeleccionada, setAreaSeleccionada] = useState('Todas');
   const [busqueda, setBusqueda] = useState('');
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState('');
-  const [guardandoMesa, setGuardandoMesa] = useState(null);
 
-  const cargarMesas = async () => {
-    try {
-      setCargando(true);
-      setError('');
-
-      const baseUrl = API_URL.replace(/\/+$/, '');
-      const url = `${baseUrl}/mesas`;
-
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error('No se pudieron consultar las mesas.');
-      }
-
-      const resultado = await response.json();
-
-      if (resultado.success === false) {
-        throw new Error(resultado.mensaje || 'Error al consultar las mesas.');
-      }
-
-      const registros = obtenerMesas(resultado);
-      setMesas(registros.map(normalizarMesa));
-    } catch (err) {
-      console.error('Error al cargar mesas:', err);
-      setError(err.message || 'No se pudo conectar con el servidor.');
-    } finally {
-      setCargando(false);
-    }
+  const handleCambiarEstado = async (idMesa, nuevoEstado) => {
+    const res = await cambiarEstadoMesa(idMesa, nuevoEstado);
+    window.alert(res.message);
   };
 
-  const cambiarEstadoMesa = async (idMesa, nuevoEstado) => {
-    try {
-      setGuardandoMesa(idMesa);
-      const baseUrl = API_URL.replace(/\/+$/, '');
-
-      const response = await fetch(`${baseUrl}/mesas/${idMesa}/estado`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          estado: nuevoEstado
-        })
-      });
-
-      const resultado = await response.json();
-
-      if (!response.ok || resultado.success === false) {
-        throw new Error(
-          resultado.mensaje || 'No se pudo cambiar el estado.'
-        );
-      }
-
-      window.alert(resultado.mensaje);
-      await cargarMesas();
-    } catch (error) {
-      console.error('Error al cambiar estado:', error);
-      window.alert(error.message);
-      await cargarMesas();
-    } finally {
-      setGuardandoMesa(null);
-    }
-  };
-
-  useEffect(() => {
-    cargarMesas();
-  }, []);
-
-  const mesasConEstado = useMemo(() => {
-    return mesas.map((mesa) => ({
-      ...mesa,
-      estadoVisual: estadoPorReserva(mesa, reservations)
-    }));
-  }, [mesas, reservations]);
-
-  const mesasFiltradas = useMemo(() => {
-    return mesasConEstado.filter((mesa) => {
-      const coincideArea =
-        areaSeleccionada === 'Todas' || mesa.area === areaSeleccionada;
-
-      const coincideBusqueda =
-        String(mesa.numero).toLowerCase().includes(busqueda.toLowerCase()) ||
-        mesa.area.toLowerCase().includes(busqueda.toLowerCase());
-
-      return coincideArea && coincideBusqueda;
-    });
-  }, [mesasConEstado, areaSeleccionada, busqueda]);
-
-  const disponibles = mesasConEstado.filter(
-    (mesa) => mesa.estadoVisual === 'DISPONIBLE'
-  ).length;
-
-  const ocupadas = mesasConEstado.filter(
-    (mesa) => mesa.estadoVisual === 'OCUPADA'
-  ).length;
-
-  const reservadas = mesasConEstado.filter(
-    (mesa) => mesa.estadoVisual === 'RESERVADA'
-  ).length;
-
-  const bloqueadas = mesasConEstado.filter((mesa) =>
-    ['BLOQUEADA', 'MANTENIMIENTO'].includes(mesa.estadoVisual)
-  ).length;
-
-  const capacidadTotal = mesasConEstado.reduce(
-    (total, mesa) => total + mesa.capacidad,
-    0
+  const mesasConEstado = useMemo(
+    () =>
+      mesas.map((mesa) => ({
+        ...mesa,
+        estadoVisual: estadoPorReserva(mesa, reservations)
+      })),
+    [mesas, reservations]
   );
 
-  const etiquetaEstado = {
-    DISPONIBLE: 'Disponible',
-    OCUPADA: 'Ocupada',
-    RESERVADA: 'Reservada',
-    BLOQUEADA: 'Bloqueada',
-    MANTENIMIENTO: 'Mantenimiento'
-  };
+  const mesasFiltradas = useMemo(
+    () =>
+      mesasConEstado.filter((mesa) => {
+        const coincideArea = areaSeleccionada === 'Todas' || mesa.area === areaSeleccionada;
+        const term = busqueda.toLowerCase();
+        const coincideBusqueda =
+          String(mesa.numero).toLowerCase().includes(term) ||
+          mesa.area.toLowerCase().includes(term);
+        return coincideArea && coincideBusqueda;
+      }),
+    [mesasConEstado, areaSeleccionada, busqueda]
+  );
 
-  const iconoEstado = {
-    DISPONIBLE: CheckCircle2,
-    OCUPADA: Users,
-    RESERVADA: Clock3,
-    BLOQUEADA: Ban,
-    MANTENIMIENTO: Wrench
-  };
+  const { disponibles, ocupadas, reservadas, bloqueadas, capacidadTotal } = useMemo(
+    () => ({
+      disponibles: mesasConEstado.filter((m) => m.estadoVisual === 'DISPONIBLE').length,
+      ocupadas: mesasConEstado.filter((m) => m.estadoVisual === 'OCUPADA').length,
+      reservadas: mesasConEstado.filter((m) => m.estadoVisual === 'RESERVADA').length,
+      bloqueadas: mesasConEstado.filter((m) =>
+        ['BLOQUEADA', 'MANTENIMIENTO'].includes(m.estadoVisual)
+      ).length,
+      capacidadTotal: mesasConEstado.reduce((total, m) => total + m.capacidad, 0)
+    }),
+    [mesasConEstado]
+  );
 
   return (
     <div className="tables-page">
@@ -237,43 +123,20 @@ function Tables({ reservations = [] }) {
 
       <div className="tables-stats">
         <div className="tables-stat-card">
-          <div className="tables-stat-icon orange">
-            <Armchair size={22} />
-          </div>
-          <div>
-            <strong>{mesas.length}</strong>
-            <span>Total de mesas</span>
-          </div>
+          <div className="tables-stat-icon orange"><Armchair size={22} /></div>
+          <div><strong>{mesas.length}</strong><span>Total de mesas</span></div>
         </div>
-
         <div className="tables-stat-card">
-          <div className="tables-stat-icon green">
-            <CheckCircle2 size={22} />
-          </div>
-          <div>
-            <strong>{disponibles}</strong>
-            <span>Disponibles</span>
-          </div>
+          <div className="tables-stat-icon green"><CheckCircle2 size={22} /></div>
+          <div><strong>{disponibles}</strong><span>Disponibles</span></div>
         </div>
-
         <div className="tables-stat-card">
-          <div className="tables-stat-icon red">
-            <Users size={22} />
-          </div>
-          <div>
-            <strong>{ocupadas}</strong>
-            <span>Ocupadas</span>
-          </div>
+          <div className="tables-stat-icon red"><Users size={22} /></div>
+          <div><strong>{ocupadas}</strong><span>Ocupadas</span></div>
         </div>
-
         <div className="tables-stat-card">
-          <div className="tables-stat-icon yellow">
-            <Clock3 size={22} />
-          </div>
-          <div>
-            <strong>{reservadas}</strong>
-            <span>Reservadas</span>
-          </div>
+          <div className="tables-stat-icon yellow"><Clock3 size={22} /></div>
+          <div><strong>{reservadas}</strong><span>Reservadas</span></div>
         </div>
       </div>
 
@@ -281,9 +144,7 @@ function Tables({ reservations = [] }) {
         <div className="tables-content-header">
           <div>
             <h2>Distribución de mesas</h2>
-            <p>
-              {mesas.length} mesas registradas · Capacidad total: {capacidadTotal} personas
-            </p>
+            <p>{mesas.length} mesas registradas · Capacidad total: {capacidadTotal} personas</p>
           </div>
 
           <div className="tables-search">
@@ -313,18 +174,10 @@ function Tables({ reservations = [] }) {
         </div>
 
         <div className="tables-legend">
-          <span>
-            <i className="dot available" /> Disponible
-          </span>
-          <span>
-            <i className="dot occupied" /> Ocupada
-          </span>
-          <span>
-            <i className="dot reserved" /> Reservada
-          </span>
-          <span>
-            <i className="dot blocked" /> Bloqueada / mantenimiento
-          </span>
+          <span><i className="dot available" /> Disponible</span>
+          <span><i className="dot occupied" /> Ocupada</span>
+          <span><i className="dot reserved" /> Reservada</span>
+          <span><i className="dot blocked" /> Bloqueada / mantenimiento</span>
         </div>
 
         {cargando ? (
@@ -337,9 +190,7 @@ function Tables({ reservations = [] }) {
           <div className="tables-message tables-error">
             <strong>No se pudieron cargar las mesas</strong>
             <span>{error}</span>
-            <button className="tables-refresh" onClick={cargarMesas}>
-              Intentar nuevamente
-            </button>
+            <button className="tables-refresh" onClick={cargarMesas}>Intentar nuevamente</button>
           </div>
         ) : mesasFiltradas.length === 0 ? (
           <div className="tables-message">
@@ -350,9 +201,8 @@ function Tables({ reservations = [] }) {
         ) : (
           <div className="tables-grid">
             {mesasFiltradas.map((mesa) => {
-              const Icon = iconoEstado[mesa.estadoVisual] || Armchair;
-              const numeroCorto =
-                String(mesa.numero).replace(/[^0-9]/g, '') || mesa.numero;
+              const Icon = ICONO_ESTADO[mesa.estadoVisual] || Armchair;
+              const numeroCorto = String(mesa.numero).replace(/[^0-9]/g, '') || mesa.numero;
 
               return (
                 <article
@@ -360,11 +210,9 @@ function Tables({ reservations = [] }) {
                   key={mesa.id}
                 >
                   <div className="table-card-top">
-                    <span
-                      className={`table-status-badge ${mesa.estadoVisual.toLowerCase()}`}
-                    >
+                    <span className={`table-status-badge ${mesa.estadoVisual.toLowerCase()}`}>
                       <Icon size={14} />
-                      {etiquetaEstado[mesa.estadoVisual]}
+                      {ETIQUETA_ESTADO[mesa.estadoVisual]}
                     </span>
                   </div>
 
@@ -387,18 +235,12 @@ function Tables({ reservations = [] }) {
                   <p className="table-area-name">{mesa.area}</p>
 
                   <div className="table-card-footer">
-                    <span>
-                      <Users size={16} />
-                      {mesa.capacidad} personas
-                    </span>
+                    <span><Users size={16} />{mesa.capacidad} personas</span>
                     <span className="table-id">ID: {mesa.id}</span>
                   </div>
 
                   <div className="table-card-actions">
-                    <label htmlFor={`estado-mesa-${mesa.id}`}>
-                      Estado de la mesa
-                    </label>
-
+                    <label htmlFor={`estado-mesa-${mesa.id}`}>Estado de la mesa</label>
                     <select
                       id={`estado-mesa-${mesa.id}`}
                       className="table-state-select"
@@ -408,9 +250,7 @@ function Tables({ reservations = [] }) {
                         mesa.estadoVisual === 'RESERVADA' ||
                         guardandoMesa === mesa.id
                       }
-                      onChange={(e) =>
-                        cambiarEstadoMesa(mesa.id, e.target.value)
-                      }
+                      onChange={(e) => handleCambiarEstado(mesa.id, e.target.value)}
                     >
                       <option value="DISPONIBLE">Disponible</option>
                       <option value="MANTENIMIENTO">Mantenimiento</option>
@@ -425,14 +265,11 @@ function Tables({ reservations = [] }) {
       </section>
 
       <div className="tables-bottom-note">
-        <span>
-          <Armchair size={17} />
-          {bloqueadas} mesas bloqueadas o en mantenimiento
-        </span>
+        <span><Armchair size={17} />{bloqueadas} mesas bloqueadas o en mantenimiento</span>
         <span>Información consultada desde Oracle</span>
       </div>
     </div>
   );
 }
 
-export default Tables;
+export default memo(Tables);
