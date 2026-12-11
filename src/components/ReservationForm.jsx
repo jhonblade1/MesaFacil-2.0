@@ -9,19 +9,19 @@ import {
 } from 'lucide-react';
 import { TABLES } from '../data/tables';
 import { buscarMesa, obtenerFechaLocal } from '../hooks/useReservations';
+import {
+  HORARIOS_RESERVA,
+  calcularHoraFin,
+  validarTelefonoPeruano,
+  existeConflictoReserva
+} from '../utils/reservationHelpers';
 
-const HORARIOS_RESERVA = Array.from({ length: 18 }, (_, i) => {
-  const horaNumero = (i + 7) % 24;
-  return `${String(horaNumero).padStart(2, '0')}:00`;
-});
-
-function calcularHoraFin(horaInicio) {
-  const [horas] = String(horaInicio || '19:00').split(':').map(Number);
-  if (horas === 0 || horas + 2 >= 24) return '23:59';
-  return `${String(horas + 2).padStart(2, '0')}:00`;
-}
-
-export default function ReservationForm({ onClose, onSave, initialData = null }) {
+export default function ReservationForm({
+  onClose,
+  onSave,
+  initialData = null,
+  reservas = []
+}) {
   const personasIniciales = Number(initialData?.personas || 2);
   const mesaInicialEncontrada = buscarMesa(initialData?.mesa);
   const primeraMesaValida =
@@ -44,6 +44,22 @@ export default function ReservationForm({ onClose, onSave, initialData = null })
     () => TABLES.filter((mesa) => mesa.capacidad >= Number(form.personas || 1)),
     [form.personas]
   );
+
+  const hayConflicto = useMemo(
+    () =>
+      existeConflictoReserva(reservas, {
+        fecha: form.fecha,
+        hora: form.hora,
+        mesa: form.mesa,
+        excludeId: initialData?.id ?? null
+      }),
+    [reservas, form.fecha, form.hora, form.mesa, initialData?.id]
+  );
+
+  const mensajeConflicto = hayConflicto
+    ? `La ${form.mesa} ya tiene una reserva el ${form.fecha} a las ${form.hora}.`
+    : '';
+  const errorVisible = error || mensajeConflicto;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -77,7 +93,7 @@ export default function ReservationForm({ onClose, onSave, initialData = null })
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || hayConflicto) return;
     setError('');
 
     if (!form.cliente.trim() || !form.telefono.trim()) {
@@ -85,7 +101,7 @@ export default function ReservationForm({ onClose, onSave, initialData = null })
       return;
     }
 
-    if (!/^[0-9]{9}$/.test(form.telefono)) {
+    if (!validarTelefonoPeruano(form.telefono)) {
       setError('El teléfono debe tener exactamente 9 dígitos.');
       return;
     }
@@ -268,7 +284,7 @@ export default function ReservationForm({ onClose, onSave, initialData = null })
             />
           </label>
 
-          {error && <div className="form-error" role="alert">{error}</div>}
+          {errorVisible && <div className="form-error" role="alert">{errorVisible}</div>}
 
           <div className="modal-actions">
             <button
@@ -282,7 +298,7 @@ export default function ReservationForm({ onClose, onSave, initialData = null })
             <button
               type="submit"
               className="primary-button"
-              disabled={saving || mesasDisponibles.length === 0}
+              disabled={saving || hayConflicto || mesasDisponibles.length === 0}
             >
               <CalendarDays size={17} />
               {saving ? 'Guardando...' : initialData ? 'Guardar cambios' : 'Guardar reserva'}
